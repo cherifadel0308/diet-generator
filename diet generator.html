@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diet Plan Generator (v2)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --light-gray: #f4f7f6;
+            --medium-gray: #ddd;
+            --dark-gray: #333;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--light-gray);
+            display: grid;
+            grid-template-columns: 500px 1fr;
+            gap: 30px;
+        }
+        h1, h2, h3, h4 { color: var(--dark-gray); }
+        
+        #form-container {
+            background: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        #form-container h2 {
+            margin-top: 0;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+        input[type="text"], input[type="number"], select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--medium-gray);
+            border-radius: 5px;
+            box-sizing: border-box; 
+        }
+        fieldset {
+            border: 1px solid var(--medium-gray);
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        legend {
+            font-weight: 600;
+            padding: 0 5px;
+            color: var(--dark-gray);
+        }
+        
+        .meal-input-group {
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #fafafa;
+        }
+        .food-row {
+            display: grid;
+            grid-template-columns: 3fr 2fr 1.5fr auto;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed #ccc;
+        }
+        .food-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+        .food-row label {
+            font-size: 0.8em;
+            margin-bottom: 3px;
+        }
+        .remove-food-btn {
+            background: #ff4d4d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 10px;
+            cursor: pointer;
+            margin-top: 18px; /* Align with inputs */
+            font-weight: bold;
+        }
+        .remove-food-btn:hover { background: #c62828; }
+        .add-food-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .add-food-btn:hover { background: #218838; }
+
+
+        button#generate-button {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        button#generate-button:hover { background-color: #0056b3; }
+
+        #preview-container {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            padding: 30px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        /* --- PDF Output Styles --- */
+        #plan-output {
+            font-family: Arial, sans-serif;
+            color: var(--dark-gray);
+            max-width: 800px;
+            margin: auto;
+        }
+        #plan-header {
+            background: linear-gradient(90deg, #36D1DC, #5B86E5);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #plan-header h2 {
+            margin: 0;
+            color: white;
+            font-size: 24px;
+        }
+        #plan-header img {
+            max-height: 60px;
+            max-width: 180px;
+            object-fit: contain;
+            background: #fff;
+            border-radius: 5px;
+            padding: 5px;
+        }
+        #plan-content {
+            padding: 30px;
+            border: 1px solid var(--medium-gray);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            background: #fff;
+        }
+        .client-info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .client-info-table th, .client-info-table td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        .client-info-table th {
+            background-color: var(--light-gray);
+            font-weight: 600;
+        }
+        
+        #out-meal-details {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: 1fr; /* Single column for better list */
+            gap: 20px;
+        }
+        .meal-card {
+            border: 1px solid var(--medium-gray);
+            border-radius: 8px;
+            background: #fdfdfd;
+        }
+        .meal-card h3 { /* Meal Name */
+            margin: 0;
+            padding: 15px;
+            background: var(--light-gray);
+            border-bottom: 1px solid var(--medium-gray);
+            border-radius: 8px 8px 0 0;
+            color: var(--primary-color);
+        }
+        .meal-card-foods { /* List of foods */
+            list-style-type: none;
+            padding: 15px;
+            margin: 0;
+            font-size: 0.9em;
+        }
+        .meal-card-foods li {
+            padding: 5px 0;
+            border-bottom: 1px dashed #eee;
+        }
+        .meal-card-totals { /* Meal macro totals */
+            list-style-type: none;
+            padding: 15px;
+            margin: 0;
+            background: #f9f9f9;
+            border-top: 1px solid var(--medium-gray);
+        }
+        .meal-card-totals li {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 0.9em;
+        }
+        .meal-card-totals li.meal-calories {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: var(--primary-color);
+            margin-top: 5px;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+        }
+        
+        .totals-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+        }
+        .totals-table th, .totals-table td {
+            padding: 15px;
+            border: 1px solid var(--medium-gray);
+        }
+        .totals-table th {
+            background-color: var(--light-gray);
+            text-align: left;
+        }
+        .totals-table .total-calories-row {
+            font-weight: bold;
+            font-size: 1.2em;
+            background-color: #e6f7ff;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="form-container">
+        <h2>Diet Plan Generator</h2>
+        
+        <fieldset>
+            <legend>Nutritionist & Client Info</legend>
+            <div class="form-group">
+                <label for="nutritionistLogo">Nutritionist Logo URL</label>
+                <input type="text" id="nutritionistLogo" placeholder="https://your-site.com/logo.png">
+            </div>
+            <div class="form-group">
+                <label for="clientName">Client Name</label>
+                <input type="text" id="clientName" value="Jane Doe">
+            </div>
+            <div class="form-group">
+                <label for="currentWeight">Current Weight (kg)</label>
+                <input type="number" id="currentWeight" value="70">
+            </div>
+            <div class="form-group">
+                <label for="height">Height (cm)</label>
+                <input type="number" id="height" value="165">
+            </div>
+            <div class="form-group">
+                <label for="targetWeight">Target Weight (kg)</label>
+                <input type="number" id="targetWeight" value="65">
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Diet Structure</legend>
+            <div class="form-group">
+                <label for="numMeals">Number of Meals</label>
+                <select id="numMeals">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3" selected>3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                </select>
+            </div>
+            <div id="meal-inputs-container">
+                </div>
+        </fieldset>
+        
+        <button id="generate-button">Generate & Download PDF</button>
+    </div>
+
+    <div id="preview-container">
+        <h2>Live Preview</h2>
+        <div id="plan-output">
+            <div id="plan-header">
+                <img id="out-logo" src="" alt="Logo" class="hidden">
+                <h2>Your Personalized Diet Plan</h2>
+                <div id="logo-spacer"></div>
+            </div>
+            <div id="plan-content">
+                <p>Hello <strong id="out-clientName">...</strong>! Here is the diet plan we discussed.</p>
+                
+                <table class="client-info-table">
+                    <tr>
+                        <th>Current Weight</th>
+                        <th>Height</th>
+                        <th>Target Weight</th>
+                    </tr>
+                    <tr>
+                        <td id="out-currentWeight">... kg</td>
+                        <td id="out-height">... cm</td>
+                        <td id="out-targetWeight">... kg</td>
+                    </tr>
+                </table>
+
+                <hr>
+                
+                <div id="out-meal-details">
+                    </div>
+
+                <table class="totals-table">
+                    <thead>
+                        <tr>
+                            <th colspan="2">Total Daily Intake</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="total-calories-row">
+                            <td>Total Calories</td>
+                            <td id="out-total-calories">... kcal</td>
+                        </tr>
+                        <tr>
+                            <td>Total Protein</td>
+                            <td id="out-total-protein">... g</td>
+                        </tr>
+                        <tr>
+                            <td>Total Carbs</td>
+                            <td id="out-total-carbs">... g</td>
+                        </tr>
+                        <tr>
+                            <td>Total Fats</td>
+                            <td id="out-total-fats">... g</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Calorie constants
+        const CALORIES_PER_PROTEIN = 4;
+        const CALORIES_PER_CARB = 4;
+        const CALORIES_PER_FAT = 9;
+
+        /**
+         * The Food Database.
+         * You can add any food here.
+         * 'gram' is the base unit (macros per 1 gram).
+         * Other units are multipliers of 'gram' (e.g., 'unit': 50 means 1 unit = 50 grams).
+         */
+        const FOOD_DATABASE = {
+            'chicken_breast': {
+                name: 'Chicken Breast (Cooked)',
+                servingSizes: {
+                    'gram': { p: 0.31, c: 0, f: 0.036 },
+                    'piece (170g)': { p: 52.7, c: 0, f: 6.1 }
+                }
+            },
+            'egg': {
+                name: 'Egg (Large)',
+                servingSizes: {
+                    'gram': { p: 0.126, c: 0.008, f: 0.106 },
+                    'unit (50g)': { p: 6.3, c: 0.4, f: 5.3 }
+                }
+            },
+            'banana': {
+                name: 'Banana (Medium)',
+                servingSizes: {
+                    'gram': { p: 0.011, c: 0.229, f: 0.003 },
+                    'unit (118g)': { p: 1.3, c: 27, f: 0.4 }
+                }
+            },
+            'rice_white': {
+                name: 'Rice (White, Cooked)',
+                servingSizes: {
+                    'gram': { p: 0.027, c: 0.28, f: 0.003 }
+                }
+            },
+            'olive_oil': {
+                name: 'Olive Oil',
+                servingSizes: {
+                    'gram': { p: 0, c: 0, f: 1 },
+                    'tbsp (14g)': { p: 0, c: 0, f: 14 }
+                }
+            }
+            // --- ADD MORE FOODS HERE ---
+            // 'almonds': {
+            //     name: 'Almonds',
+            //     servingSizes: {
+            //         'gram': { p: 0.21, c: 0.22, f: 0.49 }
+            //     }
+            // }
+        };
+
+        // Default meal names
+        const mealNameOptions = ["Breakfast", "Lunch", "Dinner", "Snack 1", "Snack 2", "Pre-workout", "Post-workout"];
+        
+        // Get base elements
+        const form = document.getElementById('form-container');
+        const numMealsSelect = document.getElementById('numMeals');
+        const mealInputsContainer = document.getElementById('meal-inputs-container');
+        const generateButton = document.getElementById('generate-button');
+
+        /**
+         * Creates and returns the HTML for the food dropdown
+         */
+        function createFoodOptionsHtml() {
+            let html = '<option value="">-- Select Food --</option>';
+            for (const key in FOOD_DATABASE) {
+                html += `<option value="${key}">${FOOD_DATABASE[key].name}</option>`;
+            }
+            return html;
+        }
+
+        /**
+         * Creates and returns the HTML for the meal name dropdown
+         */
+        function createMealNameOptionsHtml(selectedIndex) {
+            return mealNameOptions.map((name, index) => 
+                `<option value="${name}" ${index === selectedIndex ? 'selected' : ''}>${name}</option>`
+            ).join('');
+        }
+
+        /**
+         * Dynamically generates the input fields for each meal
+         */
+        function generateMealInputs() {
+            const numMeals = parseInt(numMealsSelect.value, 10);
+            mealInputsContainer.innerHTML = ''; // Clear existing inputs
+
+            for (let i = 1; i <= numMeals; i++) {
+                const mealHtml = `
+                    <div class="meal-input-group" data-meal-id="${i}">
+                        <div class="form-group">
+                            <label for="meal-${i}-name">Meal ${i} Name</label>
+                            <select id="meal-${i}-name" class="meal-name-select">
+                                ${createMealNameOptionsHtml(i - 1)}
+                            </select>
+                        </div>
+                        <div id="meal-${i}-food-list" class="meal-food-list-container">
+                            </div>
+                        <button type="button" class="add-food-btn" data-meal-index="${i}">+ Add Food to Meal ${i}</button>
+                    </div>
+                `;
+                mealInputsContainer.innerHTML += mealHtml;
+            }
+
+            // Bind events to the new "Add Food" buttons
+            document.querySelectorAll('.add-food-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    addFoodRow(btn.dataset.mealIndex);
+                });
+            });
+        }
+
+        /**
+         * Adds a new food row to the specified meal container
+         */
+        function addFoodRow(mealIndex) {
+            const foodListContainer = document.getElementById(`meal-${mealIndex}-food-list`);
+            const foodRow = document.createElement('div');
+            foodRow.className = 'food-row';
+            
+            foodRow.innerHTML = `
+                <div>
+                    <label>Food</label>
+                    <select class="food-select">${createFoodOptionsHtml()}</select>
+                </div>
+                <div>
+                    <label>Unit</label>
+                    <select class="unit-select" disabled>
+                        <option value="">--</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Qty</label>
+                    <input type="number" class="quantity-input" value="1" min="0">
+                </div>
+                <button type="button" class="remove-food-btn">X</button>
+            `;
+            
+            foodListContainer.appendChild(foodRow);
+
+            // Bind events to the new row's elements
+            const foodSelect = foodRow.querySelector('.food-select');
+            const unitSelect = foodRow.querySelector('.unit-select');
+            const removeBtn = foodRow.querySelector('.remove-food-btn');
+
+            foodSelect.addEventListener('change', () => {
+                updateUnitOptions(foodSelect, unitSelect);
+            });
+            
+            removeBtn.addEventListener('click', () => {
+                foodRow.remove();
+                updatePreview(false); // Update totals when row is removed
+            });
+        }
+
+        /**
+         * Updates the unit dropdown based on the selected food
+         */
+        function updateUnitOptions(foodSelect, unitSelect) {
+            const foodId = foodSelect.value;
+            unitSelect.innerHTML = '<option value="">--</option>'; // Clear
+            
+            if (foodId && FOOD_DATABASE[foodId]) {
+                const servingSizes = FOOD_DATABASE[foodId].servingSizes;
+                for (const unitName in servingSizes) {
+                    unitSelect.innerHTML += `<option value="${unitName}">${unitName}</option>`;
+                }
+                unitSelect.disabled = false;
+            } else {
+                unitSelect.disabled = true;
+            }
+        }
+
+        /**
+         * Calculates macros for a single item.
+         * Returns an object { p, c, f, calories }
+         */
+        function calculateItemMacros(foodId, unit, quantity) {
+            const macros = { p: 0, c: 0, f: 0, calories: 0 };
+            
+            if (!foodId || !unit || !quantity || !FOOD_DATABASE[foodId]) {
+                return macros;
+            }
+
+            const foodData = FOOD_DATABASE[foodId];
+            const unitData = foodData.servingSizes[unit];
+            
+            if (unitData) {
+                // Unit data is pre-calculated (e.g., 'unit' or 'tbsp')
+                macros.p = (unitData.p || 0) * quantity;
+                macros.c = (unitData.c || 0) * quantity;
+                macros.f = (unitData.f || 0) * quantity;
+            } else if (unit === 'gram' && foodData.servingSizes['gram']) {
+                // Base 'gram' calculation
+                macros.p = (foodData.servingSizes.gram.p || 0) * quantity;
+                macros.c = (foodData.servingSizes.gram.c || 0) * quantity;
+                macros.f = (foodData.servingSizes.gram.f || 0) * quantity;
+            }
+
+            macros.calories = (macros.p * CALORIES_PER_PROTEIN) + 
+                              (macros.c * CALORIES_PER_CARB) + 
+                              (macros.f * CALORIES_PER_FAT);
+            
+            return macros;
+        }
+
+
+        /**
+         * Updates the live preview panel with all data and calculations
+         */
+        function updatePreview(isPdfDownload = false) {
+            // --- 1. Get Client Info ---
+            const logoUrl = document.getElementById('nutritionistLogo').value;
+            const clientName = document.getElementById('clientName').value;
+            const currentWeight = document.getElementById('currentWeight').value;
+            const height = document.getElementById('height').value;
+            const targetWeight = document.getElementById('targetWeight').value;
+
+            // --- 2. Populate Client Info in Preview ---
+            const logoEl = document.getElementById('out-logo');
+            const logoSpacer = document.getElementById('logo-spacer');
+            if (logoUrl) {
+                logoEl.src = logoUrl;
+                logoEl.classList.remove('hidden');
+                logoSpacer.classList.add('hidden');
+            } else {
+                logoEl.classList.add('hidden');
+                logoSpacer.classList.remove('hidden');
+            }
+            
+            document.getElementById('out-clientName').textContent = clientName;
+            document.getElementById('out-currentWeight').textContent = `${currentWeight} kg`;
+            document.getElementById('out-height').textContent = `${height} cm`;
+            document.getElementById('out-targetWeight').textContent = `${targetWeight} kg`;
+
+            // --- 3. Process Meals & Calculate Totals ---
+            let dailyTotal = { p: 0, c: 0, f: 0, calories: 0 };
+            
+            const numMeals = parseInt(numMealsSelect.value, 10);
+            const mealDetailsContainer = document.getElementById('out-meal-details');
+            mealDetailsContainer.innerHTML = ''; // Clear old meal cards
+
+            for (let i = 1; i <= numMeals; i++) {
+                const mealGroup = document.querySelector(`.meal-input-group[data-meal-id="${i}"]`);
+                if (!mealGroup) continue;
+
+                const mealName = mealGroup.querySelector('.meal-name-select').value;
+                const foodRows = mealGroup.querySelectorAll('.food-row');
+                
+                let mealTotal = { p: 0, c: 0, f: 0, calories: 0 };
+                let foodListHtml = '';
+
+                foodRows.forEach(row => {
+                    const foodId = row.querySelector('.food-select').value;
+                    const unit = row.querySelector('.unit-select').value;
+                    const quantity = parseFloat(row.querySelector('.quantity-input').value) || 0;
+                    
+                    if (foodId && unit && quantity > 0) {
+                        const itemMacros = calculateItemMacros(foodId, unit, quantity);
+                        
+                        mealTotal.p += itemMacros.p;
+                        mealTotal.c += itemMacros.c;
+                        mealTotal.f += itemMacros.f;
+                        mealTotal.calories += itemMacros.calories;
+
+                        foodListHtml += `<li><strong>${quantity.toFixed(1)} ${unit}</strong> - ${FOOD_DATABASE[foodId].name}</li>`;
+                    }
+                });
+
+                // Update daily totals
+                dailyTotal.p += mealTotal.p;
+                dailyTotal.c += mealTotal.c;
+                dailyTotal.f += mealTotal.f;
+                dailyTotal.calories += mealTotal.calories;
+                
+                // Create preview card for this meal
+                const mealCardHtml = `
+                    <div class="meal-card">
+                        <h3>${mealName}</h3>
+                        <ul class="meal-card-foods">${foodListHtml || '<li>No items added.</li>'}</ul>
+                        <ul class="meal-card-totals">
+                            <li><span>Protein</span> <span>${mealTotal.p.toFixed(1)} g</span></li>
+                            <li><span>Carbs</span> <span>${mealTotal.c.toFixed(1)} g</span></li>
+                            <li><span>Fats</span> <span>${mealTotal.f.toFixed(1)} g</span></li>
+                            <li class="meal-calories">
+                                <span>Meal Total</span>
+                                <span>${mealTotal.calories.toFixed(0)} kcal</span>
+                            </li>
+                        </ul>
+                    </div>
+                `;
+                mealDetailsContainer.innerHTML += mealCardHtml;
+            }
+
+            // --- 4. Populate Totals Table in Preview ---
+            document.getElementById('out-total-calories').textContent = `${dailyTotal.calories.toFixed(0)} kcal`;
+            document.getElementById('out-total-protein').textContent = `${dailyTotal.p.toFixed(1)} g`;
+            document.getElementById('out-total-carbs').textContent = `${dailyTotal.c.toFixed(1)} g`;
+            document.getElementById('out-total-fats').textContent = `${dailyTotal.f.toFixed(1)} g`;
+
+            // --- 5. Generate PDF (if triggered) ---
+            if (isPdfDownload) {
+                const element = document.getElementById('plan-output');
+                const opt = {
+                    margin:       0.5,
+                    filename:     `Diet_Plan_${clientName.replace(' ', '_')}.pdf`,
+                    image:        { type: 'jpeg', quality: 0.98 },
+                    html2canvas:  { scale: 2, useCORS: true }, // useCORS for external logo
+                    jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+                };
+                html2pdf().set(opt).from(element).save();
+            }
+        }
+
+        // --- Event Listeners ---
+
+        // Update preview on any form change (keyup for typing, change for selects)
+        form.addEventListener('keyup', () => updatePreview(false));
+        form.addEventListener('change', () => updatePreview(false));
+
+        // Re-generate meal inputs when number of meals changes
+        numMealsSelect.addEventListener('change', () => {
+            generateMealInputs();
+            updatePreview(false);
+        });
+
+        // Set button click to trigger PDF download
+        generateButton.onclick = () => updatePreview(true);
+
+        // --- Initial Load ---
+        generateMealInputs(); // Create initial 3 meal inputs
+        updatePreview(false); // Populate preview on page load
+
+    </script>
+</body>
+</html>
